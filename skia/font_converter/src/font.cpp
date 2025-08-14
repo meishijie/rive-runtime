@@ -1,6 +1,8 @@
 #include <cassert>
 #include "font.h"
 #include "include/core/SkFont.h"
+#include "include/core/SkSpan.h"
+
 
 uint16_t RiveFont::charToGlyph(SkUnichar u) const
 {
@@ -557,13 +559,10 @@ static SkPath decode_path(const void* data, size_t length, float scale)
         pts16 += 2;
     }
 
-    return SkPath::Make(pts,
-                        pointCount,
-                        verbs,
-                        verbCount,
-                        nullptr,
-                        0,
-                        SkPathFillType::kWinding);
+    return SkPath::Raw(SkSpan<const SkPoint>(pts, pointCount),
+                       SkSpan<const SkPathVerb>((const SkPathVerb*)verbs, verbCount),
+                       SkSpan<const SkScalar>(nullptr, 0),
+                       SkPathFillType::kWinding);
 }
 
 bool RiveFont::decode(const void* data, size_t length)

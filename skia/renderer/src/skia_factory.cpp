@@ -375,14 +375,10 @@ rcp<RenderPath> SkiaFactory::makeRenderPath(RawPath& rawPath, FillRule fillRule)
 {
     const bool isVolatile = false; // ???
     const SkScalar* conicWeights = nullptr;
-    const int conicWeightCount = 0;
     return make_rcp<SkiaRenderPath>(
-        SkPath::Make(reinterpret_cast<const SkPoint*>(rawPath.points().data()),
-                     rawPath.points().size(),
-                     (uint8_t*)rawPath.verbs().data(),
-                     rawPath.verbs().size(),
-                     conicWeights,
-                     conicWeightCount,
+        SkPath::Raw(SkSpan<const SkPoint>(reinterpret_cast<const SkPoint*>(rawPath.points().data()), rawPath.points().size()),
+                     SkSpan<const SkPathVerb>((const SkPathVerb*)rawPath.verbs().data(), rawPath.verbs().size()),
+                     SkSpan<const SkScalar>(conicWeights, 0),
                      ToSkia::convert(fillRule),
                      isVolatile));
 }
@@ -400,7 +396,7 @@ rcp<RenderPaint> SkiaFactory::makeRenderPaint()
 rcp<RenderImage> SkiaFactory::decodeImage(Span<const uint8_t> encoded)
 {
     sk_sp<SkData> data = SkData::MakeWithCopy(encoded.data(), encoded.size());
-    auto image = SkImage::MakeFromEncoded(data);
+    auto image = SkImages::DeferredFromEncodedData(data);
 
     if (image)
     {
@@ -421,8 +417,8 @@ rcp<RenderImage> SkiaFactory::decodeImage(Span<const uint8_t> encoded)
             auto at = info.alphaType == AlphaType::premul ? kPremul_SkAlphaType
                                                           : kOpaque_SkAlphaType;
             auto skinfo = SkImageInfo::Make(info.width, info.height, ct, at);
-            image =
-                SkImage::MakeRasterCopy({skinfo, pixels.data(), info.rowBytes});
+            SkPixmap pixmap(skinfo, pixels.data(), info.rowBytes);
+            image = SkImages::RasterFromPixmapCopy(pixmap);
         }
     }
 
